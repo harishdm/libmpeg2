@@ -1601,6 +1601,13 @@ WORD32 check_app_out_buf_size(dec_state_t *ps_dec)
     pic_wd = ps_dec->u2_horizontal_size;
     pic_ht = ps_dec->u2_vertical_size;
 
+    if ((0 == pic_wd) || (0 == pic_ht) ||
+        (pic_wd > ps_dec->u2_frame_width) ||
+        (pic_ht > ps_dec->u2_frame_height))
+    {
+        return IV_FAIL;
+    }
+
     if(ps_dec->u4_frm_buf_stride > pic_wd)
         pic_wd = ps_dec->u4_frm_buf_stride;
 
@@ -1615,7 +1622,8 @@ WORD32 check_app_out_buf_size(dec_state_t *ps_dec)
 
         for (i = 0 ; i < u4_min_num_out_bufs; i++)
         {
-            if(ps_dec->ps_out_buf->u4_min_out_buf_size[i] < au4_min_out_buf_size[i])
+            if((NULL == ps_dec->ps_out_buf->pu1_bufs[i]) ||
+               (ps_dec->ps_out_buf->u4_min_out_buf_size[i] < au4_min_out_buf_size[i]))
                 return (IV_FAIL);
         }
     }
@@ -3388,6 +3396,24 @@ IV_API_CALL_STATUS_T impeg2d_api_entity(iv_obj_t *ps_dechdl,
             else
             {
                 WORD32 fmt_conv;
+                if(ps_dec_state->u4_frm_buf_stride < ps_dec_state->u2_horizontal_size)
+                {
+                    ps_dec_state->u4_frm_buf_stride = ps_dec_state->u2_horizontal_size;
+                }
+                ps_dec_state->ps_out_buf = &ps_dec_ip->s_ivd_video_decode_ip_t.s_out_buffer;
+                if(IV_SUCCESS != check_app_out_buf_size(ps_dec_state))
+                {
+                    if(0 == ps_dec_state->u4_share_disp_buf)
+                    {
+                        impeg2_buf_mgr_release(ps_dec_state->pv_pic_buf_mg,
+                                               ps_disp_pic->i4_buf_id,
+                                               BUF_MGR_DISP);
+                    }
+                    ps_dec_state->ps_disp_pic = NULL;
+                    ps_dec_op->s_ivd_video_decode_op_t.u4_error_code =
+                        IVD_DISP_FRM_ZERO_OP_BUF_SIZE;
+                    return IV_FAIL;
+                }
                 if(0 == ps_dec_state->u4_share_disp_buf)
                 {
                     ps_dec_op->s_ivd_video_decode_op_t.s_disp_frm_buf.pv_y_buf  = ps_dec_ip->s_ivd_video_decode_ip_t.s_out_buffer.pu1_bufs[0];
@@ -3551,7 +3577,7 @@ IV_API_CALL_STATUS_T impeg2d_api_entity(iv_obj_t *ps_dechdl,
 
             ps_dec_op->s_ivd_video_decode_op_t.u4_progressive_frame_flag           = IV_PROGRESSIVE;
 
-            if (0 == ps_dec_state->u4_frm_buf_stride)
+            if (ps_dec_state->u4_frm_buf_stride < ps_dec_state->u2_horizontal_size)
             {
                 ps_dec_state->u4_frm_buf_stride = (ps_dec_state->u2_horizontal_size);
             }

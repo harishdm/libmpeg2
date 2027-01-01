@@ -115,9 +115,13 @@ void impeg2d_dec_hdr(void *pv_dec,impeg2d_video_decode_ip_t *ps_ip,
     {
         {
             IMPEG2D_ERROR_CODES_T e_error;
+            UWORD16 u2_prev_horiz_size = ps_dec->u2_horizontal_size;
+            UWORD16 u2_prev_vert_size = ps_dec->u2_vertical_size;
             e_error = impeg2d_process_video_header(ps_dec);
             if ((IMPEG2D_ERROR_CODES_T)IVD_ERROR_NONE != e_error)
             {
+                ps_dec->u2_horizontal_size = u2_prev_horiz_size;
+                ps_dec->u2_vertical_size = u2_prev_vert_size;
                 ps_op->s_ivd_video_decode_op_t.u4_error_code    = e_error;
 
                 u4_bits_read     = impeg2d_bit_stream_num_bits_read(&ps_dec->s_bit_stream);
